@@ -34,10 +34,21 @@ type Cell = {
 
 export type InstructorPdfTopic = {
   ficha: string;
+  trimestre: number | null;
+  ambiente: string;
+  norma: string;
   result: string;
   observation: string;
   hours: number;
 };
+
+export function fichaTopicLabel(topic: Pick<InstructorPdfTopic, "ficha" | "trimestre" | "ambiente">): string {
+  const details = [
+    topic.trimestre != null ? `Trim ${topic.trimestre}` : "",
+    topic.ambiente.trim() ? `Ambiente ${topic.ambiente.trim()}` : "",
+  ].filter(Boolean);
+  return details.length ? `${topic.ficha} - ${details.join(", ")}` : topic.ficha;
+}
 
 export type InstructorPdfRow = {
   dayKey: Day;
@@ -224,13 +235,13 @@ export async function exportInstructorPdf(input: {
   }
 
   y -= 12;
+  const topicWidths = [tableW * 0.26, tableW * 0.22, tableW * 0.08, tableW * 0.2, tableW * 0.24];
   drawRow(
-    [{ text: "Temáticas", span: 4, fill: NAVY, color: WHITE, font: "bold", size: 11 }],
-    [tableW * 0.28, tableW * 0.1, tableW * 0.32, tableW * 0.3],
+    [{ text: "Temáticas", span: topicWidths.length, fill: NAVY, color: WHITE, font: "bold", size: 11 }],
+    topicWidths,
   );
-  const topicWidths = [tableW * 0.28, tableW * 0.1, tableW * 0.32, tableW * 0.3];
   drawRow(
-    ["Ficha", "Horas", "Resultado", "Observación"].map((text) => ({
+    ["Ficha", "Norma de competencia", "Horas", "Resultado", "Observación"].map((text) => ({
       text,
       fill: HEADER,
       color: WHITE,
@@ -242,7 +253,7 @@ export async function exportInstructorPdf(input: {
   );
   if (!input.topics.length) {
     drawRow(
-      [{ text: "Este instructor todavía no tiene temas asignados.", span: 4, fill: WHITE, color: GRAY, font: "regular", size: 8 }],
+      [{ text: "Este instructor todavía no tiene temas asignados.", span: topicWidths.length, fill: WHITE, color: GRAY, font: "regular", size: 8 }],
       topicWidths,
     );
   }
@@ -250,7 +261,8 @@ export async function exportInstructorPdf(input: {
     const material = splitSupportMaterial(topic.observation);
     drawRow(
       [
-        { text: topic.ficha, fill: MUTED, color: LABEL, font: "bold", size: 7.5 },
+        { text: fichaTopicLabel(topic), fill: MUTED, color: LABEL, font: "bold", size: 7.5 },
+        { text: topic.norma.trim() || "—", fill: WHITE, color: INK, font: "regular", size: 7.5 },
         { text: `${topic.hours} h`, fill: WHITE, color: INK, font: "regular", size: 8, align: "center" },
         { text: topic.result, fill: WHITE, color: INK, font: "regular", size: 7.5 },
         {

@@ -21,6 +21,9 @@ export type InstructorAgenda = {
 
 export type InstructorTopic = {
   ficha: string;
+  trimestre: number | null;
+  ambiente: string;
+  norma: string;
   result: string;
   observation: string;
   hours: number;
@@ -67,6 +70,9 @@ export function topicsForInstructor(
       if (!namesMatch(row.instructor, name)) continue;
       topics.push({
         ficha: ficha.name,
+        trimestre: ficha.trimestre,
+        ambiente: ficha.ambiente,
+        norma: row.norma.trim(),
         result: row.resultados.filter(Boolean).join("\n") || "Sin resultado",
         observation: (row.observation || row.ap).trim() || "Sin observación",
         hours: row.hours,

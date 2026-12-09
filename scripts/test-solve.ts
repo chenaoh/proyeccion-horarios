@@ -371,7 +371,10 @@ async function checkExport() {
     ],
     topics: [
       {
-        ficha: "Ficha noche",
+        ficha: "ADSO 8458962 (Articulación)",
+        trimestre: 4,
+        ambiente: "8",
+        norma: "Diseñar el sistema",
         result: "RAP 1",
         observation: "Obs https://drive.google.com/drive/folders/abc123",
         hours: 4,
@@ -380,13 +383,19 @@ async function checkExport() {
   });
   const instructorRaw = Buffer.from(instructorPdf);
   const instructorText = inflatePdf(instructorRaw);
+  const drawn = [...instructorText.matchAll(/<([0-9a-f]+)>/g)]
+    .map((match) => Buffer.from(match[1], "hex").toString("latin1"))
+    .join(" ");
+  const fichaLabel = "ADSO 8458962 (Articulación) - Trim 4, Ambiente 8";
   if (
     instructorRaw.subarray(0, 5).toString("utf8") !== "%PDF-" ||
     instructorPdf.byteLength < 500 ||
     !instructorText.includes("https://drive.google.com/drive/folders/abc123") ||
-    !instructorText.includes(Buffer.from("ver material de apoyo").toString("hex"))
+    !drawn.includes("ver material de apoyo") ||
+    !drawn.includes(fichaLabel) ||
+    !drawn.includes("Diseñar el sistema")
   ) {
-    console.error("El PDF del instructor no dejó el material de apoyo como enlace");
+    console.error("El PDF del instructor no dejó la ficha, la norma o el material de apoyo");
     process.exit(1);
   }
   console.log("PDF de instructor OK");
