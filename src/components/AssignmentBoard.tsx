@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AddInstructorForm } from "@/components/AddInstructorForm";
+import { SupportNote } from "@/components/SupportNote";
 import {
   assignmentIssues,
   hoursByInstructor,
@@ -160,7 +161,7 @@ function InstructorProgress({
                                   </p>
                                 </div>
                                 <p className="mt-1 text-xs text-slate-500">{topic.result}</p>
-                                <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-slate-800">{topic.observation}</p>
+                                <SupportNote value={topic.observation} className="mt-2 text-sm leading-5 text-slate-800" />
                               </article>
                             ))}
                           </div>

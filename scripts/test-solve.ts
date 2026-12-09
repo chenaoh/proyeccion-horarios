@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import * as XLSX from "xlsx";
 import { exportFichaWorkbook, exportScheduleWorkbook } from "../src/lib/exportExcel";
@@ -10,6 +11,27 @@ import { solveSchedule } from "../src/lib/solver";
 import { validateSchedule } from "../src/lib/validate";
 import { parseSlotKey, SABADO } from "../src/lib/slots";
 import type { Day, ExtraRules, FichaAssignment, ParsedWorkbook, Schedule } from "../src/lib/types";
+
+function inflatePdf(raw: Buffer): string {
+  const parts = [raw.toString("latin1")];
+  let cursor = 0;
+  while (cursor < raw.length) {
+    const marker = raw.indexOf("stream\n", cursor);
+    if (marker < 0) break;
+    const head = raw.subarray(Math.max(0, marker - 120), marker).toString("latin1");
+    const length = Number(head.match(/\/Length\s+(\d+)/)?.[1] ?? 0);
+    const start = marker + "stream\n".length;
+    if (length > 0 && head.includes("FlateDecode")) {
+      try {
+        parts.push(inflateSync(raw.subarray(start, start + length)).toString("latin1"));
+      } catch {
+        // El xref comprimido no aporta el texto del horario.
+      }
+    }
+    cursor = start + Math.max(length, 1);
+  }
+  return parts.join("\n").toLowerCase();
+}
 
 function run(label: string, parsed: ParsedWorkbook, extra: ExtraRules, attempts = 3000): Schedule {
   console.log(`\n=== ${label} ===`);
@@ -347,10 +369,24 @@ async function checkExport() {
       { dayKey: "sab", start: 8, end: 10, ficha: "Ficha noche" },
       { dayKey: "sab", start: 10, end: 12, ficha: "Ficha noche" },
     ],
-    topics: [{ ficha: "Ficha noche", result: "RAP 1", observation: "Obs", hours: 4 }],
+    topics: [
+      {
+        ficha: "Ficha noche",
+        result: "RAP 1",
+        observation: "Obs https://drive.google.com/drive/folders/abc123",
+        hours: 4,
+      },
+    ],
   });
-  if (Buffer.from(instructorPdf).subarray(0, 5).toString("utf8") !== "%PDF-" || instructorPdf.byteLength < 500) {
-    console.error("El PDF del instructor no se generó");
+  const instructorRaw = Buffer.from(instructorPdf);
+  const instructorText = inflatePdf(instructorRaw);
+  if (
+    instructorRaw.subarray(0, 5).toString("utf8") !== "%PDF-" ||
+    instructorPdf.byteLength < 500 ||
+    !instructorText.includes("https://drive.google.com/drive/folders/abc123") ||
+    !instructorText.includes(Buffer.from("ver material de apoyo").toString("hex"))
+  ) {
+    console.error("El PDF del instructor no dejó el material de apoyo como enlace");
     process.exit(1);
   }
   console.log("PDF de instructor OK");

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from "react";
+import { SupportNote } from "@/components/SupportNote";
 import { DAY_LABEL, WEEKDAYS, formatRange, parseSlotKey, slotKey, slotsForFicha } from "@/lib/slots";
 import type { FichaInput, SelectedCell } from "@/lib/types";
 import type { SwapTarget } from "@/lib/validate";
@@ -308,7 +309,9 @@ export function FichaGrid({
                       <td className="whitespace-pre-wrap px-3 py-2">{row.resultado || "—"}</td>
                       <td className="px-3 py-2">{row.instructor || "—"}</td>
                       <td className="px-3 py-2">{row.hours}</td>
-                      <td className="whitespace-pre-wrap px-3 py-2">{row.observation || "—"}</td>
+                      <td className="px-3 py-2">
+                        <SupportNote value={row.observation} className="text-sm text-slate-800" />
+                      </td>
                     </tr>
                   ))}
                 </tbody>

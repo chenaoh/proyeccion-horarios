@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SupportNote } from "@/components/SupportNote";
 import { INSTRUCTOR_HOUR_ALERT } from "@/lib/assignment";
 import { namesMatch } from "@/lib/names";
 import { DAY_LABEL, SABADO, WEEKDAYS } from "@/lib/slots";
@@ -138,7 +139,7 @@ export function InstructorPanel({
                             </p>
                           </div>
                           <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">{topic.result}</p>
-                          <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-slate-800">{topic.observation}</p>
+                          <SupportNote value={topic.observation} className="mt-2 text-sm leading-5 text-slate-800" />
                         </article>
                       ))}
                     </div>

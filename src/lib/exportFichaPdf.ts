@@ -1,6 +1,8 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type RGB } from "pdf-lib";
+import { attachUriLink } from "./pdfUri";
 import { allowsSixHours } from "./rules";
 import { DAY_LABEL, MANANA, NOCHE, SABADO, TARDE, WEEKDAYS, slotKey } from "./slots";
+import { splitSupportMaterial } from "./supportMaterial";
 import type { ExtraRules, FichaAssignment, FichaInput } from "./types";
 
 const PAGE_W = 841.89;
@@ -18,6 +20,8 @@ const INK = rgb(0.12, 0.16, 0.22);
 const LABEL = rgb(0.122, 0.306, 0.475);
 const GRAY = rgb(0.42, 0.45, 0.5);
 const LINE = rgb(0.741, 0.843, 0.933);
+const LINK = rgb(0.05, 0.33, 0.62);
+const LINK_LABEL = "ver material de apoyo";
 
 type Cell = {
   text: string;
@@ -27,6 +31,7 @@ type Cell = {
   font: "regular" | "bold";
   size?: number;
   align?: "left" | "center";
+  links?: string[];
 };
 
 function pdfSafe(value: string): string {
@@ -134,8 +139,9 @@ export async function exportFichaPdf(
       column += span;
       const size = cell.size ?? 8;
       const font = fonts[cell.font];
-      const lines = wrap(cell.text, font, size, Math.max(12, width - padX * 2));
-      return { cell, width, size, font, lines, lineH: size + 2 };
+      const body = wrap(cell.text, font, size, Math.max(12, width - padX * 2)).filter((line) => line.trim());
+      const lines = [...body, ...(cell.links ?? []).map(() => LINK_LABEL)];
+      return { cell, width, size, font, lines: lines.length ? lines : [""], lineH: size + 2 };
     });
     const rowH = Math.max(18, ...prepared.map((item) => item.lines.length * item.lineH + padY * 2));
     if (y - rowH < MARGIN) newPage();
@@ -153,12 +159,24 @@ export async function exportFichaPdf(
       const visible = item.lines.filter((line) => line.trim());
       const blockH = Math.max(item.lineH, visible.length * item.lineH);
       let textY = y - (rowH - blockH) / 2 - item.size;
-      for (const line of visible) {
+      const linkCount = item.cell.links?.length ?? 0;
+      visible.forEach((line, index) => {
         const lineW = item.font.widthOfTextAtSize(line, item.size);
         const textX = item.cell.align === "center" ? x + Math.max(padX, (item.width - lineW) / 2) : x + padX;
-        page.drawText(line, { x: textX, y: textY, size: item.size, font: item.font, color: item.cell.color });
+        const linkAt = linkCount > 0 && index >= visible.length - linkCount ? index - (visible.length - linkCount) : -1;
+        const color = linkAt >= 0 ? LINK : item.cell.color;
+        page.drawText(line, { x: textX, y: textY, size: item.size, font: item.font, color });
+        if (linkAt >= 0) {
+          page.drawLine({
+            start: { x: textX, y: textY - 1 },
+            end: { x: textX + lineW, y: textY - 1 },
+            thickness: 0.6,
+            color: LINK,
+          });
+          attachUriLink(page, [textX, textY - 2, textX + lineW, textY + item.size], item.cell.links?.[linkAt] ?? "");
+        }
         textY -= item.lineH;
-      }
+      });
       x += item.width;
     }
     y -= rowH;
@@ -289,6 +307,7 @@ export async function exportFichaPdf(
       assignWidths,
     );
     for (const row of assignment.rows) {
+      const material = splitSupportMaterial(row.observation || row.ap || "");
       drawRow(
         [
           { text: row.norma || "—", fill: row.norma ? MUTED : WHITE, color: row.norma ? LABEL : GRAY, font: "bold", size: 7.5 },
@@ -297,7 +316,14 @@ export async function exportFichaPdf(
             ? { text: row.instructor, fill: NAME_BG, color: NAME_FG, font: "regular", size: 7.5, align: "center" }
             : { text: "—", fill: WHITE, color: GRAY, font: "regular", size: 7.5, align: "center" },
           { text: String(row.hours), fill: WHITE, color: INK, font: "regular", size: 8, align: "center" },
-          { text: row.observation || row.ap || "—", fill: WHITE, color: INK, font: "regular", size: 7.5 },
+          {
+            text: material.text || (material.links.length ? "" : "—"),
+            links: material.links,
+            fill: WHITE,
+            color: INK,
+            font: "regular",
+            size: 7.5,
+          },
         ],
         assignWidths,
       );
